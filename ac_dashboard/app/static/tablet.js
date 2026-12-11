@@ -97,13 +97,21 @@ function unitsIn(groups) {
     units.map((unit) => [unit.entity_id, unit]))).values()];
 }
 
+function isNestSetback(unit) {
+  return unit.entity_id === "climate.kitchen" && unit.mode === "heat" && unit.target_temp === 9;
+}
+
+function isAirOn(unit) {
+  return unit.available && Boolean(unit.mode) && unit.mode !== "off" && !isNestSetback(unit);
+}
+
 function renderSummaries() {
   for (const panel of Object.keys(panelTitles)) {
     const units = unitsIn(state[panel]).filter((unit) => unit.available);
     let summary = "Unavailable";
     if (panel === "doors" && doorSignIn) summary = "Sign in to control";
     else if (ready[panel] && units.length) {
-      if (panel === "air") summary = `${units.filter((unit) => unit.mode !== "off").length} on`;
+      if (panel === "air") summary = `${units.filter(isAirOn).length} on`;
       if (panel === "blinds") summary = `${units.length} available`;
       if (panel === "doors") summary = `${units.filter((unit) => unit.state === "locked").length} of ${units.length} locked`;
     }
@@ -253,10 +261,12 @@ function renderDevice(panel, unit) {
   const heading = element("div", null, "device-heading");
   let status = capitalize(unit.state);
   if (panel === "air") {
-    const isOn = unit.available && unit.mode && unit.mode !== "off";
-    const power = unit.available
-      ? (isOn ? `On · ${modes[unit.mode] ?? capitalize(unit.mode)}` : "Off")
-      : "Unavailable";
+    const isOn = isAirOn(unit);
+    let power = "Unavailable";
+    if (unit.available) {
+      if (isOn) power = `On · ${modes[unit.mode] ?? capitalize(unit.mode)}`;
+      else power = isNestSetback(unit) ? "Off · 9° setback" : "Off";
+    }
     const details = element("div", null, "air-status");
     details.append(element("span", power, isOn ? "power on" : "power"));
     if (Number.isFinite(unit.current_temp)) {

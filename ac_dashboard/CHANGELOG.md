@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.2
+
+- Count the kitchen Nest thermostat as off on the tabletop view during its
+  scheduled 9° heating setback.
+
 ## 1.14.1
 
 - Show pool temperature and indoor/pool history in the tabletop view.
