@@ -1,5 +1,5 @@
 name: Home Dashboard
-version: "1.14.0"
+version: "1.14.1"
 slug: ac_dashboard
 description: Simple web pages for AC units, motorized windows, doors (Google sign-in) and outdoor/indoor/pool temperature
 url: https://github.com/martinst/ha_dashboard

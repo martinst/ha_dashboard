@@ -50,16 +50,14 @@ button:disabled { opacity: .48; cursor: default; }
 }
 .clock, .temperature { display: grid; gap: .35rem; }
 #date { color: #e0d9f6; font-size: clamp(.95rem, 2.2vw, 1.35rem); }
-#time, #temperature { font-variant-numeric: tabular-nums; }
+#time { font-variant-numeric: tabular-nums; }
 #time {
   font-size: clamp(4rem, 14vw, 10rem);
   line-height: .95;
   letter-spacing: -.085em;
   font-weight: 650;
 }
-.temperature { min-width: max-content; padding-bottom: .15rem; }
-.eyebrow, #temperature-source { color: #e0d9f6; font-size: .86rem; }
-#temperature { font-size: clamp(2.6rem, 7vw, 5rem); line-height: 1; letter-spacing: -.07em; }
+.eyebrow { color: #e0d9f6; font-size: .86rem; }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 2vw, 20px); }
 .tile {
   position: relative;
@@ -128,3 +126,40 @@ h2 { font-size: 1rem; }
   #time { font-size: clamp(4rem, 22vw, 7rem); }
   .tile { border-radius: 17px; }
 }
+
+.temperatures { display: flex; flex-wrap: wrap; gap: 10px; }
+.temperature {
+  min-width: 0;
+  text-align: left;
+  padding: clamp(8px, 1.3vw, 16px);
+  border-radius: 16px;
+  border: 1px solid #e0d9f641;
+  background: #17132656;
+}
+.temperature:active { background: #171326a6; }
+.temperature strong {
+  font-size: clamp(1.9rem, 4.8vw, 3.8rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -.06em;
+}
+.temperature[data-history="pool"] strong { color: #b7e7ff; }
+.air-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 8px; }
+.device-heading .power {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #333747;
+}
+.device-heading .power.on { color: #cbf8df; background: #274638; }
+#tablet-history-ranges button[aria-pressed="true"] { color: #151822; background: #cfc4ff; }
+#tablet-history-status { color: var(--muted); }
+#tablet-history-status:empty { display: none; }
+.history-summary { display: flex; gap: 24px; margin: 16px 0 8px; }
+.history-summary .stat { display: grid; gap: 4px; }
+.history-summary .stat-label { color: var(--muted); font-size: .85rem; }
+.chart-svg { display: block; width: 100%; height: auto; }
+.chart-svg .grid { stroke: #434758; }
+.chart-svg .axis-label { fill: var(--muted); font-size: 11px; }
+.chart-svg .band { fill: #b7e7ff2e; }
+.chart-svg .mean { fill: none; stroke: #b7e7ff; stroke-width: 2; }
+.chart-svg .mean-dot { fill: #b7e7ff; }

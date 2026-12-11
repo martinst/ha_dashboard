@@ -47,7 +47,9 @@ Design spec and implementation plan live under `docs/superpowers/`.
 Open `/tablet.html` on the dashboard's existing HTTPS address and use it as
 your Android kiosk browser's start page. The clock uses the tablet's local
 time. The indoor reading averages the available room temperatures reported
-by Home Assistant's Daikin integration.
+by Home Assistant's Daikin integration. The pool reading uses the configured
+pool sensor. Tap either reading for the same sensor history as the original
+dashboard.
 
 Tap the Air conditioning, Blinds or Doors card to open its controls. Doors
 use the existing Google sign-in and require a second tap to open or unlock.

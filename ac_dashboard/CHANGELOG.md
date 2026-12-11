@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.1
+
+- Show pool temperature and indoor/pool history in the tabletop view.
+- Show each AC unit’s power and mode in the tabletop controls.
+
 ## 1.14.0
 
 - Add a tabletop view at `/tablet.html` with a clock, Daikin indoor

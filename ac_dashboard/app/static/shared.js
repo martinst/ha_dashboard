@@ -36,12 +36,12 @@ function applyTheme(theme) {
   document.getElementById("theme-btn").textContent = THEME_LABELS[theme];
 }
 
-document.getElementById("theme-btn").addEventListener("click", () => {
+document.getElementById("theme-btn")?.addEventListener("click", () => {
   const next = THEMES[(THEMES.indexOf(storedTheme()) + 1) % THEMES.length];
   try { localStorage.setItem("theme", next); } catch { /* private mode */ }
   applyTheme(next);
 });
-applyTheme(storedTheme());
+if (document.getElementById("theme-btn")) applyTheme(storedTheme());
 
 // ---- connection + fetch ----
 
@@ -314,8 +314,8 @@ function xTicks(range, tStart, tEnd) {
   return ticks;
 }
 
-document.getElementById("sheet-close").addEventListener("click", closeHistory);
-document.querySelector("#sheet .sheet-backdrop").addEventListener("click", closeHistory);
+document.getElementById("sheet-close")?.addEventListener("click", closeHistory);
+document.querySelector("#sheet .sheet-backdrop")?.addEventListener("click", closeHistory);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && history.slot) closeHistory(); });
 
 // ---- schedule tab ----

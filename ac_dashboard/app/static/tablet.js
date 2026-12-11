@@ -57,11 +57,8 @@ async function updateTemperature() {
     if (!temperatures.length) throw new Error("No readings");
     const average = temperatures.reduce((sum, value) => sum + value, 0) / temperatures.length;
     $("temperature").textContent = `${temperatureFormat.format(average)}°`;
-    $("temperature-source").textContent = temperatures.length === 1
-      ? "1 Daikin unit" : `Average of ${temperatures.length} Daikin units`;
   } catch {
     $("temperature").textContent = "—";
-    $("temperature-source").textContent = "Daikin reading unavailable";
   }
 }
 
@@ -70,9 +67,13 @@ async function loadClimateAndBlinds() {
     const payload = await request("/api/state");
     state.air = payload.groups;
     state.blinds = payload.cover_groups;
+    const pool = payload.temperatures?.pool;
+    $("pool-temperature").textContent = Number.isFinite(pool?.temp)
+      ? `${temperatureFormat.format(pool.temp)}${pool.unit ?? "°"}` : "—";
     ready.air = ready.blinds = true;
   } catch {
     ready.air = ready.blinds = false;
+    $("pool-temperature").textContent = "—";
   }
   $("connection").toggleAttribute("data-ready", ready.air);
   $("connection").textContent = ready.air ? "Connected" : "Home Assistant offline";
@@ -102,7 +103,7 @@ function renderSummaries() {
     let summary = "Unavailable";
     if (panel === "doors" && doorSignIn) summary = "Sign in to control";
     else if (ready[panel] && units.length) {
-      if (panel === "air") summary = `${units.filter((unit) => unit.mode !== "off").length} running`;
+      if (panel === "air") summary = `${units.filter((unit) => unit.mode !== "off").length} on`;
       if (panel === "blinds") summary = `${units.length} available`;
       if (panel === "doors") summary = `${units.filter((unit) => unit.state === "locked").length} of ${units.length} locked`;
     }
@@ -251,9 +252,21 @@ function renderDevice(panel, unit) {
   const tile = element("article", null, "device");
   const heading = element("div", null, "device-heading");
   let status = capitalize(unit.state);
-  if (panel === "air") status = unit.current_temp == null ? "—" : `${unit.current_temp}° now`;
-  if (panel === "blinds" && unit.position != null) status = `${unit.position}% open`;
-  heading.append(element("strong", unit.name), element("span", unit.available ? status : "Unavailable"));
+  if (panel === "air") {
+    const isOn = unit.available && unit.mode && unit.mode !== "off";
+    const power = unit.available
+      ? (isOn ? `On · ${modes[unit.mode] ?? capitalize(unit.mode)}` : "Off")
+      : "Unavailable";
+    const details = element("div", null, "air-status");
+    details.append(element("span", power, isOn ? "power on" : "power"));
+    if (Number.isFinite(unit.current_temp)) {
+      details.append(element("span", `${unit.current_temp}° now`));
+    }
+    heading.append(element("strong", unit.name), details);
+  } else {
+    if (panel === "blinds" && unit.position != null) status = `${unit.position}% open`;
+    heading.append(element("strong", unit.name), element("span", unit.available ? status : "Unavailable"));
+  }
 
   const row = element("div", null, "actions");
   const domain = { air: "units", blinds: "covers", doors: "doors" }[panel];
@@ -303,10 +316,65 @@ function openPanel(panel) {
 dialog.addEventListener("close", () => {
   confirmation = undefined;
   renderedPanel = "";
-  if (location.hash === "#doors") history.replaceState(null, "", location.pathname + location.search);
+  if (location.hash === "#doors") window.history.replaceState(null, "", location.pathname + location.search);
 });
 document.querySelectorAll("[data-panel]").forEach((card) => {
   card.addEventListener("click", () => openPanel(card.dataset.panel));
+});
+
+const historyDialog = $("tablet-history");
+let historySlot;
+let historyRequest;
+
+async function showTemperatureHistory(range) {
+  const currentRequest = Symbol();
+  historyRequest = currentRequest;
+  const status = $("tablet-history-status");
+  const chart = $("tablet-history-chart");
+  status.textContent = "Loading…";
+  chart.replaceChildren();
+  for (const button of $("tablet-history-ranges").children) {
+    button.setAttribute("aria-pressed", String(button.dataset.range === range));
+  }
+  try {
+    const data = await request(`/api/temperatures/${historySlot}/history?range=${range}`);
+    if (historyRequest !== currentRequest || !historyDialog.open) return;
+    if (!data.points.length) {
+      status.textContent = "No data for this period.";
+      return;
+    }
+    status.textContent = historySlot === "indoor" ? `History from ${data.name}` : "";
+    const unit = data.unit ?? "°";
+    const low = Math.min(...data.points.map((point) => point.min ?? point.mean));
+    const high = Math.max(...data.points.map((point) => point.max ?? point.mean));
+    const latest = data.points.at(-1).mean;
+    const summary = element("div", null, "history-summary");
+    for (const [label, value] of [["Low", low], ["High", high], ["Latest", latest]]) {
+      summary.append(statEl(label, `${formatTemp(value)}${unit}`));
+    }
+    const graph = chartSvg(data);
+    graph.setAttribute("role", "img");
+    graph.setAttribute("aria-label", `${capitalize(historySlot)} temperature trend`);
+    chart.append(summary, graph);
+  } catch {
+    if (historyRequest === currentRequest && historyDialog.open) {
+      status.textContent = "Could not load temperature history.";
+    }
+  }
+}
+
+for (const [range, label] of HISTORY_RANGES) {
+  const button = action(label, () => showTemperatureHistory(range));
+  button.dataset.range = range;
+  $("tablet-history-ranges").append(button);
+}
+document.querySelectorAll("[data-history]").forEach((tile) => {
+  tile.addEventListener("click", () => {
+    historySlot = tile.dataset.history;
+    $("tablet-history-title").textContent = `${capitalize(historySlot)} temperature`;
+    historyDialog.showModal();
+    showTemperatureHistory("24h");
+  });
 });
 
 const fullscreen = $("fullscreen");

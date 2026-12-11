@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101218">
   <title>Home · Tabletop</title>
-  <link rel="stylesheet" href="/tablet.css?v=1.14.0">
-  <script src="/tablet.js?v=1.14.0" defer></script>
+  <link rel="stylesheet" href="/tablet.css?v=1.14.1">
+  <script src="/shared.js?v=1.14.1" defer></script>
+  <script src="/tablet.js?v=1.14.1" defer></script>
 </head>
 <body>
   <main>
@@ -23,10 +24,15 @@
         <span id="date"></span>
         <time id="time">--:--</time>
       </div>
-      <div class="temperature">
-        <span class="eyebrow">Indoor temperature</span>
-        <strong id="temperature">—</strong>
-        <span id="temperature-source">Daikin</span>
+      <div class="temperatures">
+        <button class="temperature" data-history="indoor" type="button">
+          <span class="eyebrow">Indoor temperature</span>
+          <strong id="temperature">—</strong>
+        </button>
+        <button class="temperature" data-history="pool" type="button">
+          <span class="eyebrow">Pool temperature</span>
+          <strong id="pool-temperature">—</strong>
+        </button>
       </div>
     </section>
 
@@ -59,6 +65,15 @@
     </header>
     <p id="feedback" role="status"></p>
     <div id="devices"></div>
+  </dialog>
+  <dialog id="tablet-history" aria-labelledby="tablet-history-title">
+    <header class="panel-header">
+      <h1 id="tablet-history-title"></h1>
+      <form method="dialog"><button type="submit" autofocus>Done</button></form>
+    </header>
+    <div id="tablet-history-ranges" class="actions" aria-label="History range"></div>
+    <p id="tablet-history-status" role="status"></p>
+    <div id="tablet-history-chart"></div>
   </dialog>
 </body>
 </html>
