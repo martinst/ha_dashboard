@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0
+
+- Add a tabletop view at `/tablet.html` with a clock, Daikin indoor
+  temperature, and touch controls for air conditioning, blinds, and doors.
+
 ## 1.13.0
 
 - **Pool** temperature tile next to Outdoor / Indoor, with the same tap-for-

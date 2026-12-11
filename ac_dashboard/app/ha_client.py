@@ -42,6 +42,22 @@ class HAClient:
     async def get_config(self) -> dict:
         return await self._request("GET", "/api/config")
 
+    async def get_daikin_temperatures(self) -> list[float]:
+        # Resolve the integration's entities through HA so renamed units still
+        # count and unrelated thermostats never enter the indoor average.
+        template = """
+{%- set readings = namespace(items=[]) -%}
+{%- for unit in expand(integration_entities('daikin')) -%}
+  {%- set temperature = unit.attributes.get('current_temperature') -%}
+  {%- if unit.domain == 'climate' and unit.state not in ['unavailable', 'unknown']
+      and is_number(temperature) -%}
+    {%- set readings.items = readings.items + [temperature | float] -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- readings.items | to_json -}}
+"""
+        return await self._request("POST", "/api/template", body={"template": template})
+
     async def set_hvac_mode(self, entity_id: str, mode: str) -> None:
         await self._request(
             "POST",

@@ -1,0 +1,353 @@
+const $ = (id) => document.getElementById(id);
+const dialog = $("controls");
+const devices = $("devices");
+const panelTitles = { air: "Air conditioning", blinds: "Blinds", doors: "Doors" };
+const groupRoutes = { air: "groups", blinds: "cover-groups", doors: "door-groups" };
+const state = { air: [], blinds: [], doors: [] };
+const ready = { air: false, blinds: false, doors: false };
+let doorSignIn = false;
+let activePanel;
+let confirmation;
+let sending = false;
+let controlRequest;
+let renderedPanel = "";
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+const clockFormat = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: "long", day: "numeric", month: "long",
+});
+const temperatureFormat = new Intl.NumberFormat(undefined, {
+  maximumFractionDigits: 1,
+});
+
+function updateClock() {
+  const now = new Date();
+  $("date").textContent = dateFormat.format(now);
+  $("time").textContent = clockFormat.format(now);
+  $("time").dateTime = now.toTimeString().slice(0, 5);
+}
+
+async function request(path, command) {
+  const response = await fetch(path, {
+    cache: "no-store",
+    signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(12000) : undefined,
+    ...(command && {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+    }),
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
+async function updateTemperature() {
+  try {
+    const { readings } = await request("/api/tablet/daikin");
+    const temperatures = readings.filter(Number.isFinite);
+    if (!temperatures.length) throw new Error("No readings");
+    const average = temperatures.reduce((sum, value) => sum + value, 0) / temperatures.length;
+    $("temperature").textContent = `${temperatureFormat.format(average)}°`;
+    $("temperature-source").textContent = temperatures.length === 1
+      ? "1 Daikin unit" : `Average of ${temperatures.length} Daikin units`;
+  } catch {
+    $("temperature").textContent = "—";
+    $("temperature-source").textContent = "Daikin reading unavailable";
+  }
+}
+
+async function loadClimateAndBlinds() {
+  try {
+    const payload = await request("/api/state");
+    state.air = payload.groups;
+    state.blinds = payload.cover_groups;
+    ready.air = ready.blinds = true;
+  } catch {
+    ready.air = ready.blinds = false;
+  }
+  $("connection").toggleAttribute("data-ready", ready.air);
+  $("connection").textContent = ready.air ? "Connected" : "Home Assistant offline";
+}
+
+async function loadDoors() {
+  try {
+    state.doors = (await request("/api/doors")).groups;
+    doorSignIn = false;
+    ready.doors = true;
+  } catch (error) {
+    doorSignIn = error.message === "401";
+    if (doorSignIn) state.doors = [];
+    ready.doors = false;
+    confirmation = undefined;
+  }
+}
+
+function unitsIn(groups) {
+  return [...new Map(groups.flatMap(({ units }) =>
+    units.map((unit) => [unit.entity_id, unit]))).values()];
+}
+
+function renderSummaries() {
+  for (const panel of Object.keys(panelTitles)) {
+    const units = unitsIn(state[panel]).filter((unit) => unit.available);
+    let summary = "Unavailable";
+    if (panel === "doors" && doorSignIn) summary = "Sign in to control";
+    else if (ready[panel] && units.length) {
+      if (panel === "air") summary = `${units.filter((unit) => unit.mode !== "off").length} running`;
+      if (panel === "blinds") summary = `${units.length} available`;
+      if (panel === "doors") summary = `${units.filter((unit) => unit.state === "locked").length} of ${units.length} locked`;
+    }
+    $(`${panel}-summary`).textContent = summary;
+  }
+}
+
+async function pollControls() {
+  // Share in-flight reads so an older response cannot overwrite a newer poll.
+  if (!controlRequest) {
+    controlRequest = Promise.all([
+      loadClimateAndBlinds().then(refreshControls),
+      loadDoors().then(refreshControls),
+    ]).finally(() => { controlRequest = undefined; });
+  }
+  return controlRequest;
+}
+
+function refreshControls() {
+  renderSummaries();
+  renderPanel();
+}
+
+function action(label, handler, disabled = false) {
+  const button = element("button", label);
+  button.type = "button";
+  button.disabled = disabled;
+  button.addEventListener("click", handler);
+  return button;
+}
+
+async function send(path, command) {
+  if (sending) return;
+  sending = true;
+  confirmation = undefined;
+  $("feedback").textContent = "Sending…";
+  renderPanel();
+  try {
+    const result = await request(path, command);
+    $("feedback").textContent = result.failed?.length
+      ? `${result.succeeded} of ${result.total} updated` : "Command sent";
+  } catch (error) {
+    $("feedback").textContent = error.message === "401"
+      ? "Your session expired. Sign in again to control doors."
+      : "Could not send command. Try again.";
+  } finally {
+    // Wait out any snapshot that began before the command completed.
+    await controlRequest;
+    await pollControls();
+    sending = false;
+    renderPanel();
+  }
+}
+
+function addGroupActions(section, panel, group) {
+  if (group.name === "Ungrouped") return;
+  const row = element("div", null, "actions");
+  const endpoint = `/api/${groupRoutes[panel]}/${encodeURIComponent(group.name)}/set`;
+  const actions = {
+    air: [["All on", { mode: "on" }], ["All off", { mode: "off" }]],
+    blinds: [["Open all", { action: "open" }], ["Close all", { action: "close" }]],
+    doors: [["Lock all", { action: "lock" }]],
+  };
+  for (const [label, command] of actions[panel]) {
+    row.append(action(label, () => send(endpoint, command), sending));
+  }
+  section.append(row);
+}
+
+const modes = {
+  off: "Off", cool: "Cool", heat: "Heat", dry: "Dry",
+  fan_only: "Fan", auto: "Auto", heat_cool: "Heat / cool",
+};
+
+function airControls(row, unit, endpoint, disabled) {
+  const mode = element("select");
+  mode.setAttribute("aria-label", `${unit.name} mode`);
+  for (const value of new Set([unit.mode, ...unit.available_modes])) {
+    if (!value) continue;
+    const option = element("option", modes[value] ?? value);
+    option.value = value;
+    mode.append(option);
+  }
+  mode.value = unit.mode;
+  mode.disabled = disabled || !unit.available_modes.length;
+  mode.addEventListener("change", () => send(endpoint, { mode: mode.value }));
+  const min = unit.min_temp ?? 16;
+  const max = unit.max_temp ?? 30;
+  const target = unit.target_temp ?? 22;
+  const change = (delta) => send(endpoint, {
+    temperature: Math.min(max, Math.max(min, target + delta)),
+  });
+  const lower = action("−", () => change(-0.5), disabled || target <= min);
+  lower.setAttribute("aria-label", `Lower ${unit.name} target temperature`);
+  const raise = action("+", () => change(0.5), disabled || target >= max);
+  raise.setAttribute("aria-label", `Raise ${unit.name} target temperature`);
+  row.append(mode, lower, element("span", unit.target_temp == null ? "—" : `${target}°`), raise);
+}
+
+function blindControls(row, unit, endpoint, disabled) {
+  for (const command of ["open", "stop", "close"]) {
+    row.append(action(capitalize(command), () => send(endpoint, { action: command }), disabled));
+  }
+  if (!unit.supports_position) return;
+  const position = element("input");
+  position.type = "range";
+  position.min = 0;
+  position.max = 100;
+  position.value = unit.position ?? 0;
+  position.disabled = disabled;
+  position.setAttribute("aria-label", `${unit.name} open percentage`);
+  position.addEventListener("change", () => send(endpoint, { position: Number(position.value) }));
+  position.addEventListener("blur", renderPanel);
+  row.append(position);
+}
+
+function doorControls(row, unit, endpoint, disabled) {
+  row.append(action("Lock", () => send(endpoint, { action: "lock" }), disabled));
+  for (const command of unit.supports_open ? ["open", "unlock"] : ["unlock"]) {
+    const key = `${unit.entity_id}:${command}`;
+    const armed = confirmation?.key === key && confirmation.until > Date.now();
+    const button = action(armed ? `Tap again to ${command}` : capitalize(command), () => {
+      if (confirmation?.key === key && confirmation.until > Date.now()) {
+        send(endpoint, { action: command });
+        return;
+      }
+      const next = { key, until: Date.now() + 4000 };
+      confirmation = next;
+      renderPanel();
+      setTimeout(() => {
+        if (confirmation !== next) return;
+        confirmation = undefined;
+        renderPanel();
+      }, 4000);
+    }, disabled);
+    button.classList.toggle("confirm", armed);
+    row.append(button);
+  }
+}
+
+function capitalize(value) {
+  return value ? value[0].toUpperCase() + value.slice(1) : "Unknown";
+}
+
+function renderDevice(panel, unit) {
+  const tile = element("article", null, "device");
+  const heading = element("div", null, "device-heading");
+  let status = capitalize(unit.state);
+  if (panel === "air") status = unit.current_temp == null ? "—" : `${unit.current_temp}° now`;
+  if (panel === "blinds" && unit.position != null) status = `${unit.position}% open`;
+  heading.append(element("strong", unit.name), element("span", unit.available ? status : "Unavailable"));
+
+  const row = element("div", null, "actions");
+  const domain = { air: "units", blinds: "covers", doors: "doors" }[panel];
+  const endpoint = `/api/${domain}/${encodeURIComponent(unit.entity_id)}/set`;
+  const controls = { air: airControls, blinds: blindControls, doors: doorControls }[panel];
+  controls(row, unit, endpoint, sending || !unit.available);
+  tile.append(heading, row);
+  return tile;
+}
+
+function renderPanel() {
+  if (!dialog.open || !activePanel) return;
+  const panel = activePanel;
+  const groups = state[panel];
+  const view = JSON.stringify([panel, groups, ready[panel], doorSignIn, sending, confirmation]);
+  if (view === renderedPanel) return;
+  if (!sending && ready[panel] && devices.querySelector("input[type=range]:focus")) return;
+  renderedPanel = view;
+
+  if (panel === "doors" && doorSignIn) {
+    const signIn = element("a", "Sign in with Google", "sign-in");
+    signIn.href = "/auth/login?next=%2Ftablet.html%23doors";
+    devices.replaceChildren(signIn);
+  } else if (!ready[panel]) {
+    devices.replaceChildren(element("p", "Controls unavailable. Reconnecting…"));
+  } else if (!groups.some((group) => group.units.length)) {
+    devices.replaceChildren(element("p", "No devices found."));
+  } else {
+    devices.replaceChildren(...groups.filter((group) => group.units.length).map((group) => {
+      const section = element("section");
+      if (group.name !== "Ungrouped") section.append(element("h2", group.name));
+      addGroupActions(section, panel, group);
+      section.append(...group.units.map((unit) => renderDevice(panel, unit)));
+      return section;
+    }));
+  }
+}
+
+function openPanel(panel) {
+  activePanel = panel;
+  $("feedback").textContent = "";
+  $("panel-title").textContent = panelTitles[panel];
+  dialog.showModal();
+  renderPanel();
+}
+
+dialog.addEventListener("close", () => {
+  confirmation = undefined;
+  renderedPanel = "";
+  if (location.hash === "#doors") history.replaceState(null, "", location.pathname + location.search);
+});
+document.querySelectorAll("[data-panel]").forEach((card) => {
+  card.addEventListener("click", () => openPanel(card.dataset.panel));
+});
+
+const fullscreen = $("fullscreen");
+fullscreen.hidden = !document.fullscreenEnabled;
+let wakeLock;
+
+async function keepScreenAwake() {
+  if (!document.fullscreenElement || document.hidden || !navigator.wakeLock || wakeLock) return;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    wakeLock = lock;
+    lock.addEventListener("release", () => { wakeLock = undefined; });
+    if (!document.fullscreenElement) await lock.release();
+  } catch {
+    // A dedicated kiosk browser can manage screen sleep independently.
+  }
+}
+
+fullscreen.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    fullscreen.textContent = "Full screen unavailable";
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  fullscreen.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+  if (document.fullscreenElement) keepScreenAwake();
+  else wakeLock?.release().catch(() => {});
+});
+document.addEventListener("visibilitychange", keepScreenAwake);
+
+updateClock();
+setInterval(updateClock, 1000);
+if (location.hash === "#doors") openPanel("doors");
+pollControls();
+setInterval(pollControls, 5000);
+
+async function pollTemperature() {
+  await updateTemperature();
+  setTimeout(pollTemperature, 15000);
+}
+pollTemperature();

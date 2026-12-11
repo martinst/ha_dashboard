@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101218">
+  <title>Home · Tabletop</title>
+  <link rel="stylesheet" href="/tablet.css?v=1.14.0">
+  <script src="/tablet.js?v=1.14.0" defer></script>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <span class="home"><span aria-hidden="true">⌂</span> Home</span>
+      <div class="utilities">
+        <span id="connection" role="status">Connecting</span>
+        <button id="fullscreen" type="button" hidden>Full screen</button>
+      </div>
+    </header>
+
+    <section class="glance" aria-label="Time and indoor temperature">
+      <div class="clock">
+        <span id="date"></span>
+        <time id="time">--:--</time>
+      </div>
+      <div class="temperature">
+        <span class="eyebrow">Indoor temperature</span>
+        <strong id="temperature">—</strong>
+        <span id="temperature-source">Daikin</span>
+      </div>
+    </section>
+
+    <section class="cards" aria-label="Home controls">
+      <button class="tile air" data-panel="air" type="button">
+        <span class="icon" aria-hidden="true">❄</span>
+        <span class="arrow" aria-hidden="true">↗</span>
+        <span class="title">Air conditioning</span>
+        <span class="summary" id="air-summary">Loading…</span>
+      </button>
+      <button class="tile blinds" data-panel="blinds" type="button">
+        <span class="icon" aria-hidden="true">▤</span>
+        <span class="arrow" aria-hidden="true">↗</span>
+        <span class="title">Blinds</span>
+        <span class="summary" id="blinds-summary">Loading…</span>
+      </button>
+      <button class="tile doors" data-panel="doors" type="button">
+        <span class="icon" aria-hidden="true">◫</span>
+        <span class="arrow" aria-hidden="true">↗</span>
+        <span class="title">Doors</span>
+        <span class="summary" id="doors-summary">Loading…</span>
+      </button>
+    </section>
+  </main>
+
+  <dialog id="controls" aria-labelledby="panel-title">
+    <header class="panel-header">
+      <h1 id="panel-title"></h1>
+      <form method="dialog"><button type="submit" autofocus>Done</button></form>
+    </header>
+    <p id="feedback" role="status"></p>
+    <div id="devices"></div>
+  </dialog>
+</body>
+</html>

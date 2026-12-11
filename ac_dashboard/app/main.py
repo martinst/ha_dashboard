@@ -249,6 +249,11 @@ async def get_state(
     }
 
 
+@app.get("/api/tablet/daikin")
+async def tablet_daikin(ha: HAClient = Depends(get_ha_client)):
+    return {"readings": await ha.get_daikin_temperatures()}
+
+
 HISTORY_CACHE_SECONDS = 60
 
 
