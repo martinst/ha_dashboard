@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.2
+
+- Vertically center the clock and temperature tiles in the tabletop card.
+
 ## 1.15.1
 
 - Show forecast rainfall amounts when Met.no omits rain probability.

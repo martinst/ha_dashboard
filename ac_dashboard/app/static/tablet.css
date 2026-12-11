@@ -40,7 +40,7 @@ button:disabled { opacity: .48; cursor: default; }
   border-radius: 32px;
   padding: clamp(20px, 4vw, 52px);
   display: flex;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
   gap: 20px;
   background:
