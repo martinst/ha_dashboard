@@ -60,6 +60,7 @@ async def lifespan(app: FastAPI):
         settings.ha_url, settings.ha_token, ws_url=settings.ha_ws_url or None
     )
     app.state.history_cache = {}
+    app.state.tablet_weather_cache = None
     app.state.groups = load_groups()
     app.state.cover_groups = load_groups("window_groups.yaml")
     app.state.door_groups = load_groups("door_groups.yaml")
@@ -252,6 +253,20 @@ async def get_state(
 @app.get("/api/tablet/daikin")
 async def tablet_daikin(ha: HAClient = Depends(get_ha_client)):
     return {"readings": await ha.get_daikin_temperatures()}
+
+
+@app.get("/api/tablet/weather")
+async def tablet_weather(request: Request, ha: HAClient = Depends(get_ha_client)):
+    cached = request.app.state.tablet_weather_cache
+    if cached and cached[0] > time.monotonic():
+        return cached[1]
+
+    forecast = await ha.get_met_forecasts()
+    # Send enough hours to let a client advance the strip between refreshes.
+    forecast["hourly"] = forecast["hourly"][:12]
+    forecast["daily"] = forecast["daily"][:6]
+    request.app.state.tablet_weather_cache = (time.monotonic() + 600, forecast)
+    return forecast
 
 
 HISTORY_CACHE_SECONDS = 60

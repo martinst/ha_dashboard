@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101218">
   <title>Home · Tabletop</title>
-  <link rel="stylesheet" href="/tablet.css?v=1.14.2">
-  <script src="/shared.js?v=1.14.2" defer></script>
-  <script src="/tablet.js?v=1.14.2" defer></script>
+  <link rel="stylesheet" href="/tablet.css?v=1.15.0">
+  <script src="/shared.js?v=1.15.0" defer></script>
+  <script src="/tablet.js?v=1.15.0" defer></script>
 </head>
 <body>
   <main>
@@ -56,6 +56,18 @@
         <span class="summary" id="doors-summary">Loading…</span>
       </button>
     </section>
+
+    <button class="weather" id="weather-card" type="button" aria-haspopup="dialog">
+      <span class="weather-now">
+        <span class="eyebrow">Outside now</span>
+        <strong id="outdoor-temperature">—</strong>
+        <span class="weather-source">Ecowitt</span>
+      </span>
+      <span class="weather-preview">
+        <span class="weather-heading"><strong>Next 6 hours</strong><span>5-day forecast ↗</span></span>
+        <span id="weather-hours" class="weather-hours">Loading forecast…</span>
+      </span>
+    </button>
   </main>
 
   <dialog id="controls" aria-labelledby="panel-title">
@@ -74,6 +86,14 @@
     <div id="tablet-history-ranges" class="actions" aria-label="History range"></div>
     <p id="tablet-history-status" role="status"></p>
     <div id="tablet-history-chart"></div>
+  </dialog>
+  <dialog id="weather-dialog" aria-labelledby="weather-title">
+    <header class="panel-header">
+      <h1 id="weather-title">5-day forecast</h1>
+      <form method="dialog"><button type="submit" autofocus>Done</button></form>
+    </header>
+    <div id="weather-days"></div>
+    <p class="weather-source">Forecast by Met.no</p>
   </dialog>
 </body>
 </html>

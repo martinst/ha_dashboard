@@ -58,6 +58,41 @@ class HAClient:
 """
         return await self._request("POST", "/api/template", body={"template": template})
 
+    async def get_met_forecasts(self) -> dict:
+        template = """
+{%- set entities = namespace(items=[]) -%}
+{%- for entity in expand(integration_entities('met')) -%}
+  {%- if entity.domain == 'weather' and entity.state not in ['unavailable', 'unknown'] -%}
+    {%- set entities.items = entities.items + [
+      [entity.entity_id, entity.attributes.get('temperature_unit')]
+    ] -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- entities.items | to_json -}}
+"""
+        entities = dict(await self._request("POST", "/api/template", body={"template": template}))
+        if not entities:
+            raise HAError("No available Met.no weather entity")
+
+        entity_id = next(
+            (name for name in ("weather.forecast_home", "weather.home", "weather.met_home")
+             if name in entities),
+            next(iter(entities)),
+        )
+        hourly, daily = await asyncio.gather(
+            self._get_forecast(entity_id, "hourly"),
+            self._get_forecast(entity_id, "daily"),
+        )
+        return {"unit": entities[entity_id], "hourly": hourly, "daily": daily}
+
+    async def _get_forecast(self, entity_id: str, period: str) -> list[dict]:
+        response = await self._request(
+            "POST",
+            "/api/services/weather/get_forecasts?return_response",
+            body={"entity_id": entity_id, "type": period},
+        )
+        return response.get("service_response", {}).get(entity_id, {}).get("forecast") or []
+
     async def set_hvac_mode(self, entity_id: str, mode: str) -> None:
         await self._request(
             "POST",

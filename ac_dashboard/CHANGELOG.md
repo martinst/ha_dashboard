@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+
+- Add an outdoor temperature and six-hour forecast card to the tabletop view.
+  Tap the card for a five-day forecast from Home Assistant’s Met.no integration.
+
 ## 1.14.2
 
 - Count the kitchen Nest thermostat as off on the tabletop view during its

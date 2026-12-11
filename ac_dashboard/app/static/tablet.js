@@ -62,18 +62,23 @@ async function updateTemperature() {
   }
 }
 
+function readingText(sensor) {
+  return Number.isFinite(sensor?.temp)
+    ? `${temperatureFormat.format(sensor.temp)}${sensor.unit ?? "°"}` : "—";
+}
+
 async function loadClimateAndBlinds() {
   try {
     const payload = await request("/api/state");
     state.air = payload.groups;
     state.blinds = payload.cover_groups;
-    const pool = payload.temperatures?.pool;
-    $("pool-temperature").textContent = Number.isFinite(pool?.temp)
-      ? `${temperatureFormat.format(pool.temp)}${pool.unit ?? "°"}` : "—";
+    $("pool-temperature").textContent = readingText(payload.temperatures?.pool);
+    $("outdoor-temperature").textContent = readingText(payload.temperatures?.outdoor);
     ready.air = ready.blinds = true;
   } catch {
     ready.air = ready.blinds = false;
     $("pool-temperature").textContent = "—";
+    $("outdoor-temperature").textContent = "—";
   }
   $("connection").toggleAttribute("data-ready", ready.air);
   $("connection").textContent = ready.air ? "Connected" : "Home Assistant offline";
@@ -386,6 +391,98 @@ document.querySelectorAll("[data-history]").forEach((tile) => {
     showTemperatureHistory("24h");
   });
 });
+
+const weatherDialog = $("weather-dialog");
+const forecastHour = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const forecastDay = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
+const forecastIcons = {
+  sunny: "☀️", "clear-night": "🌙", partlycloudy: "⛅", cloudy: "☁️",
+  rainy: "🌧️", pouring: "🌧️", lightning: "⛈️", "lightning-rainy": "⛈️",
+  snowy: "❄️", "snowy-rainy": "🌨️", hail: "🌨️", fog: "🌫️",
+  windy: "💨", "windy-variant": "💨", exceptional: "⚠️",
+};
+const forecastLabels = { partlycloudy: "Partly cloudy", pouring: "Heavy rain" };
+let forecast;
+
+function forecastTemperature(value, unit) {
+  return Number.isFinite(value) ? `${Math.round(value)}${unit ?? "°"}` : "—";
+}
+
+function weatherIcon(condition) {
+  const icon = element("span", forecastIcons[condition] ?? "—", "weather-icon");
+  icon.setAttribute("role", "img");
+  icon.setAttribute("aria-label", forecastLabels[condition] ?? capitalize(condition?.replaceAll("-", " ")));
+  return icon;
+}
+
+function rainChance(entry) {
+  const probability = entry.precipitation_probability;
+  const chance = element("span", Number.isFinite(probability) ? `${Math.round(probability)}%` : "—", "rain");
+  chance.setAttribute("aria-label", Number.isFinite(probability)
+    ? `${Math.round(probability)}% chance of rain` : "Rain chance unavailable");
+  return chance;
+}
+
+function renderWeather() {
+  const hours = $("weather-hours");
+  const days = $("weather-days");
+  const nextHours = forecast?.hourly.filter((entry) => Date.parse(entry.datetime) >= Date.now()).slice(0, 6);
+  if (!nextHours?.length) {
+    hours.replaceChildren(element("span", "Forecast unavailable"));
+  } else {
+    hours.replaceChildren(...nextHours.map((entry) => {
+      const cell = element("span", null, "weather-hour");
+      cell.append(
+        element("span", forecastHour.format(new Date(entry.datetime))),
+        weatherIcon(entry.condition),
+        element("strong", forecastTemperature(entry.temperature, "°")),
+        rainChance(entry),
+      );
+      return cell;
+    }));
+  }
+
+  // A daily forecast can be stamped before the current time on the same day.
+  const today = new Date().toDateString();
+  const nextDays = forecast?.daily.filter((entry) => {
+    const date = new Date(entry.datetime);
+    return date.toDateString() === today || date.getTime() >= Date.now();
+  }).slice(0, 5);
+  if (!nextDays?.length) {
+    days.replaceChildren(element("p", "Forecast unavailable"));
+  } else {
+    days.replaceChildren(...nextDays.map((entry) => {
+      const day = element("div", null, "weather-day");
+      const label = forecastLabels[entry.condition] ?? capitalize(entry.condition?.replaceAll("-", " "));
+      const high = forecastTemperature(entry.temperature, forecast.unit);
+      const low = forecastTemperature(entry.templow, forecast.unit);
+      day.append(
+        element("strong", forecastDay.format(new Date(entry.datetime))),
+        weatherIcon(entry.condition),
+        element("span", label, "weather-condition"),
+        rainChance(entry),
+        element("span", `High ${high} · Low ${low}`, "weather-range"),
+      );
+      return day;
+    }));
+  }
+}
+
+async function pollWeather() {
+  try {
+    forecast = await request("/api/tablet/weather");
+  } catch {
+    forecast = undefined;
+  }
+  renderWeather();
+  setTimeout(pollWeather, forecast ? 300000 : 60000);
+}
+
+$("weather-card").addEventListener("click", () => {
+  renderWeather();
+  weatherDialog.showModal();
+});
+pollWeather();
 
 const fullscreen = $("fullscreen");
 fullscreen.hidden = !document.fullscreenEnabled;

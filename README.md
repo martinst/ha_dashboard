@@ -49,7 +49,8 @@ your Android kiosk browser's start page. The clock uses the tablet's local
 time. The indoor reading averages the available room temperatures reported
 by Home Assistant's Daikin integration. The pool reading uses the configured
 pool sensor. Tap either reading for the same sensor history as the original
-dashboard.
+dashboard. The weather card uses the configured outdoor temperature sensor
+and the Met.no integration in Home Assistant. Tap it for the five-day forecast.
 
 Tap the Air conditioning, Blinds or Doors card to open its controls. Doors
 use the existing Google sign-in and require a second tap to open or unlock.
