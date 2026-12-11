@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.1
+
+- Show forecast rainfall amounts when Met.no omits rain probability.
+
 ## 1.15.0
 
 - Add an outdoor temperature and six-hour forecast card to the tabletop view.

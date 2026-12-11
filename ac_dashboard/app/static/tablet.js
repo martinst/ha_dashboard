@@ -415,12 +415,21 @@ function weatherIcon(condition) {
   return icon;
 }
 
-function rainChance(entry) {
+function forecastRain(entry) {
   const probability = entry.precipitation_probability;
-  const chance = element("span", Number.isFinite(probability) ? `${Math.round(probability)}%` : "—", "rain");
-  chance.setAttribute("aria-label", Number.isFinite(probability)
-    ? `${Math.round(probability)}% chance of rain` : "Rain chance unavailable");
-  return chance;
+  const amount = entry.precipitation;
+  let label = "Rain forecast unavailable";
+  let value = "—";
+  if (Number.isFinite(probability)) {
+    value = `${Math.round(probability)}%`;
+    label = `${value} chance of rain`;
+  } else if (Number.isFinite(amount)) {
+    value = `${temperatureFormat.format(amount)} ${forecast.precipitation_unit ?? "mm"}`;
+    label = `${value} forecast rainfall`;
+  }
+  const rain = element("span", value, "rain");
+  rain.setAttribute("aria-label", label);
+  return rain;
 }
 
 function renderWeather() {
@@ -436,7 +445,7 @@ function renderWeather() {
         element("span", forecastHour.format(new Date(entry.datetime))),
         weatherIcon(entry.condition),
         element("strong", forecastTemperature(entry.temperature, "°")),
-        rainChance(entry),
+        forecastRain(entry),
       );
       return cell;
     }));
@@ -460,7 +469,7 @@ function renderWeather() {
         element("strong", forecastDay.format(new Date(entry.datetime))),
         weatherIcon(entry.condition),
         element("span", label, "weather-condition"),
-        rainChance(entry),
+        forecastRain(entry),
         element("span", `High ${high} · Low ${low}`, "weather-range"),
       );
       return day;

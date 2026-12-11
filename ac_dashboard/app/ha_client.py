@@ -64,7 +64,10 @@ class HAClient:
 {%- for entity in expand(integration_entities('met')) -%}
   {%- if entity.domain == 'weather' and entity.state not in ['unavailable', 'unknown'] -%}
     {%- set entities.items = entities.items + [
-      [entity.entity_id, entity.attributes.get('temperature_unit')]
+      [entity.entity_id, {
+        'unit': entity.attributes.get('temperature_unit'),
+        'precipitation_unit': entity.attributes.get('precipitation_unit')
+      }]
     ] -%}
   {%- endif -%}
 {%- endfor -%}
@@ -83,7 +86,7 @@ class HAClient:
             self._get_forecast(entity_id, "hourly"),
             self._get_forecast(entity_id, "daily"),
         )
-        return {"unit": entities[entity_id], "hourly": hourly, "daily": daily}
+        return {**entities[entity_id], "hourly": hourly, "daily": daily}
 
     async def _get_forecast(self, entity_id: str, period: str) -> list[dict]:
         response = await self._request(

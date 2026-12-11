@@ -198,7 +198,7 @@ h2 { font-size: 1rem; }
 .rain { color: #aaddf5; font-variant-numeric: tabular-nums; }
 .weather-day {
   display: grid;
-  grid-template-columns: minmax(75px, .9fr) 28px minmax(0, 1fr) 4ch auto;
+  grid-template-columns: minmax(75px, .9fr) 28px minmax(0, 1fr) 6ch auto;
   align-items: center;
   gap: 8px;
   padding: 12px 0;
@@ -208,7 +208,7 @@ h2 { font-size: 1rem; }
 @media (max-width: 540px) {
   .weather { grid-template-columns: minmax(0, 1fr); }
   .weather-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-  .weather-day { grid-template-columns: minmax(70px, 1fr) 28px 4ch auto; }
+  .weather-day { grid-template-columns: minmax(70px, 1fr) 28px 6ch auto; }
   .weather-condition { display: none; }
 }
 @media (orientation: landscape) and (max-height: 600px) {
