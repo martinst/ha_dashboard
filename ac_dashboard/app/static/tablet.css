@@ -23,17 +23,12 @@ button {
 button:disabled { opacity: .48; cursor: default; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 [hidden] { display: none !important; }
-.top, .utilities, .panel-header, .device-heading, .actions {
+.panel-header, .device-heading, .actions {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.top, .panel-header, .device-heading { justify-content: space-between; }
-.home { font-weight: 700; }
-.home span { color: #c1f1d3; margin-right: .3em; font-size: 1.25em; }
-.utilities { color: var(--muted); font-size: .86rem; }
-#connection::before { content: '●'; color: #f1b995; margin-right: .45em; }
-#connection[data-ready]::before { color: #a9e7bf; }
+.panel-header, .device-heading { justify-content: space-between; }
 .glance {
   min-height: clamp(190px, 42vh, 410px);
   border: 1px solid #383a51;
@@ -104,7 +99,7 @@ dialog::backdrop { background: #090a11c9; }
 .panel-header { position: sticky; top: 0; background: #1b1e27; padding: 12px 0; z-index: 1; }
 .panel-header h1 { margin: 0; font-size: 1.45rem; }
 .actions { flex-wrap: wrap; }
-.actions button, .panel-header button, #fullscreen, .sign-in, select {
+.actions button, .panel-header button, .sign-in, select {
   border: 1px solid #666a7a;
   border-radius: 12px;
   background: #292d3a;

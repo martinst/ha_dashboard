@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.3
+
+- Remove the tabletop header and fullscreen button for kiosk use.
+
 ## 1.15.2
 
 - Vertically center the clock and temperature tiles in the tabletop card.

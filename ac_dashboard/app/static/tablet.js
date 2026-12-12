@@ -80,8 +80,6 @@ async function loadClimateAndBlinds() {
     $("pool-temperature").textContent = "—";
     $("outdoor-temperature").textContent = "—";
   }
-  $("connection").toggleAttribute("data-ready", ready.air);
-  $("connection").textContent = ready.air ? "Connected" : "Home Assistant offline";
 }
 
 async function loadDoors() {
@@ -492,37 +490,6 @@ $("weather-card").addEventListener("click", () => {
   weatherDialog.showModal();
 });
 pollWeather();
-
-const fullscreen = $("fullscreen");
-fullscreen.hidden = !document.fullscreenEnabled;
-let wakeLock;
-
-async function keepScreenAwake() {
-  if (!document.fullscreenElement || document.hidden || !navigator.wakeLock || wakeLock) return;
-  try {
-    const lock = await navigator.wakeLock.request("screen");
-    wakeLock = lock;
-    lock.addEventListener("release", () => { wakeLock = undefined; });
-    if (!document.fullscreenElement) await lock.release();
-  } catch {
-    // A dedicated kiosk browser can manage screen sleep independently.
-  }
-}
-
-fullscreen.addEventListener("click", async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  } catch {
-    fullscreen.textContent = "Full screen unavailable";
-  }
-});
-document.addEventListener("fullscreenchange", () => {
-  fullscreen.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
-  if (document.fullscreenElement) keepScreenAwake();
-  else wakeLock?.release().catch(() => {});
-});
-document.addEventListener("visibilitychange", keepScreenAwake);
 
 updateClock();
 setInterval(updateClock, 1000);
